@@ -1,3 +1,3 @@
 import { startService } from "../http.mjs";
-
-startService("billing", 4181);
+import { billingRoutes } from "./webhooks.mjs";
+startService("billing", 4181, billingRoutes);

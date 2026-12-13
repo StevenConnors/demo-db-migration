@@ -2,11 +2,11 @@ import http from "node:http";
 import pg from "pg";
 import * as queries from "./legacy-queries.mjs";
 
-export function startService(name, defaultPort) {
+export function startService(name, defaultPort, extraRoutes = null) {
   const pool = new pg.Pool({
     connectionString:
       process.env.DATABASE_URL ?? "postgres://release:release@127.0.0.1:54329/billing",
-    max: 2,
+    max: 4,
   });
   const port = Number(process.env.PORT ?? defaultPort);
 
@@ -43,6 +43,10 @@ export function startService(name, defaultPort) {
           body.tax_exempt ?? false,
         ]);
         return send(res, 201, { id: body.id });
+      }
+      if (extraRoutes) {
+        const handled = await extraRoutes({ req, res, pool, send, readJson });
+        if (handled) return;
       }
       send(res, 404, { error: "not found" });
     } catch (error) {

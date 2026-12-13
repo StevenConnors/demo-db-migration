@@ -2,10 +2,15 @@
   "name": "billing-platform",
   "private": true,
   "type": "module",
-  "description": "Legacy billing and invoicing services on one Postgres database.",
+  "description": "Multi-service billing, invoicing, reporting, and dunning platform on PostgreSQL 16.",
   "scripts": {
     "billing": "node services/billing/server.mjs",
-    "invoicing": "node services/invoicing/server.mjs"
+    "invoicing": "node services/invoicing/server.mjs",
+    "migrate": "node scripts/migrate.mjs",
+    "reconcile": "node services/reporting/reconciler.mjs",
+    "dunning": "node workers/dunning.mjs",
+    "ledger-export": "node workers/ledger-export.mjs",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"

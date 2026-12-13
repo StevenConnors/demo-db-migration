@@ -1,16 +1,15 @@
-# Billing platform
+# Billing Platform (`app/`)
 
-Billing and invoicing HTTP services sharing one PostgreSQL database. Invoice amounts are stored as `amount_dollars` (`numeric(12, 2)`), and credit notes are stored as negative amounts.
+Multi-service PostgreSQL 16 billing application (`billing`, `invoicing`, `reporting`, `dunning`, `ledger-export`).
 
-| Path | Role |
-| --- | --- |
-| `db/schema.sql`, `fixtures/seed.sql` | Baseline database schema and seed data. |
-| `migrations/` | Incoming SQL schema migrations. |
-| `services/legacy-queries.mjs` | SQL statements shared by both HTTP services and representative invoice payloads. |
-| `services/http.mjs` | Shared HTTP server: `GET /health`, `GET /invoices`, `POST /invoices`, `PATCH /invoices/:id`. |
-| `services/billing`, `services/invoicing` | Service entry points (`billing` on port 4181, `invoicing` on port 4182). |
-| `test/invoices.test.mjs` | Integration tests for both services against temporary PostgreSQL databases. |
-| `scripts/release-db.sh` | Starts local PostgreSQL on `127.0.0.1:54329` with Docker, or a local cluster when Docker is absent. |
-| `environments/prod` | Production environment notes. |
+- Core invoice amounts are stored as `invoices.amount_dollars numeric(12, 2) NOT NULL` (`app/db/schema.sql`).
+- Credit notes and refunds are represented as negative `amount_dollars` values (`app/services/billing/credit-notes.mjs`, `app/services/legacy-queries.mjs`).
+- Enterprise annual commitments reach `$25,000,000.00+` within the full `±$9,999,999,999.99` domain (`app/lib/money.mjs`, `app/test/invoices.test.mjs`).
+- Multiple independent consumers read `invoices.amount_dollars`, including the `account_balance_summary` SQL view (`app/services/reporting/queries.mjs`, `app/workers/dunning.mjs`, `app/workers/ledger-export.mjs`).
 
-`GET /invoices` returns amounts as decimal dollar strings with the `x-invoice-source: dollars` header. `PATCH /invoices/:id` expects a decimal string; `POST /invoices` also accepts numeric amounts.
+Run the full test suite against local PostgreSQL 16:
+
+```bash
+npm ci
+npm test
+```
