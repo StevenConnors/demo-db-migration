@@ -1,12 +1,12 @@
 # demo-db-migration
 
-A small billing platform that the [Migration Engineer agent](https://github.com/StevenConnors/migration-release-gate) reviews. Billing and invoicing are two HTTP services on one Postgres database, with money stored as `amount_dollars`. See [`app/README.md`](app/README.md) for the layout.
+A small billing platform with two HTTP services (`billing` and `invoicing`) sharing one PostgreSQL database, where invoice amounts are stored as `amount_dollars` and credit notes are stored as negative amounts. See [`app/README.md`](app/README.md) for the layout.
 
-Migration pull requests add one file under `app/migrations/`. The agent listens for them, reproduces failures against a shadow copy of this app and proposes a reviewed alternative. It never pushes, posts or merges here.
+Schema migrations are proposed as SQL files under `app/migrations/`. The [Migration Engineer agent](https://github.com/StevenConnors/migration-release-gate) reviews migration pull requests against this repository.
 
 ## Tests
 
-The service tests need the release Postgres on 127.0.0.1:54329:
+The service tests need PostgreSQL on `127.0.0.1:54329`:
 
 ```sh
 cd app

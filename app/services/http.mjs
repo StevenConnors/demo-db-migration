@@ -1,14 +1,6 @@
 import http from "node:http";
 import pg from "pg";
-import * as legacy from "./legacy-queries.mjs";
-
-const mode = process.env.INVOICE_MODE ?? "legacy";
-if (!["legacy", "dual", "cents"].includes(mode)) {
-  throw new Error("INVOICE_MODE must be legacy, dual, or cents");
-}
-const writer = mode === "legacy" ? legacy : await import("./amounts.mjs");
-const source = mode === "cents" ? "cents" : "dollars";
-const { listInvoices } = source === "cents" ? writer : legacy;
+import * as queries from "./legacy-queries.mjs";
 
 export function startService(name, defaultPort) {
   const pool = new pg.Pool({
@@ -25,29 +17,26 @@ export function startService(name, defaultPort) {
         return send(res, 200, { service: name, ok: true });
       }
       if (req.method === "GET" && req.url === "/invoices") {
-        const { rows } = await pool.query(listInvoices);
-        res.setHeader("x-invoice-source", source);
-        if (source === "cents" && rows.some((row) => row.amount_dollars === null)) {
-          return send(res, 500, { error: "missing amount_cents" });
-        }
+        const { rows } = await pool.query(queries.listInvoices);
+        res.setHeader("x-invoice-source", "dollars");
         return send(res, 200, rows);
       }
       const patch = req.method === "PATCH" && /^\/invoices\/([^/?]+)$/.exec(req.url);
       if (patch || (req.method === "POST" && req.url === "/invoices")) {
         const body = await readJson(req);
-        // Let PostgreSQL parse legacy numeric text (including exponents).
-        // numeric(12,2) accepts NaN, but it cannot be represented as cents.
+        // Let PostgreSQL parse numeric text (including exponents) on POST while
+        // rejecting NaN/Infinity values that are not valid monetary amounts.
         const amount = body?.amount_dollars;
         if (patch ? !isDecimal(amount) : !isPostAmount(amount)) {
           return send(res, 400, { error: "invalid amount_dollars" });
         }
         if (patch) {
           const id = decodeURIComponent(patch[1]);
-          const { rowCount } = await pool.query(writer.updateAmount, [id, body.amount_dollars]);
+          const { rowCount } = await pool.query(queries.updateAmount, [id, body.amount_dollars]);
           if (!rowCount) return send(res, 404, { error: "invoice not found" });
           return send(res, 200, { id });
         }
-        await pool.query(writer.insertInvoice, [
+        await pool.query(queries.insertInvoice, [
           body.id,
           body.customer_name,
           body.amount_dollars,
